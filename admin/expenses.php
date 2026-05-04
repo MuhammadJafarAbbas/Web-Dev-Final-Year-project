@@ -2,6 +2,7 @@
 require_once '../includes/config.php';
 require_once '../includes/auth.php';
 require_once '../includes/functions.php';
+
 if (!isAdmin() && !hasPermission('can_manage_expenses')) die("Access denied");
 
 $message = '';
@@ -49,92 +50,252 @@ $monthlyResult = $conn->query("SELECT SUM(amount) as total FROM expenses WHERE D
 $monthly_expenses = $monthlyResult['total'] ?? 0;
 
 $categories = $conn->query("SELECT category, SUM(amount) as total FROM expenses GROUP BY category ORDER BY total DESC");
+
+$page_title = "Expense Management";
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Expense Management - Visakh</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title><?php echo $page_title; ?> | Visakh Restaurant</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
     <style>
+        /* === Consistent Dashboard Styles === */
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f5f7fb; overflow-x: hidden; }
         .sidebar {
             min-height: 100vh;
-            background: #2c3e50;
+            background: linear-gradient(180deg, #1a202c 0%, #2d3748 100%);
             position: fixed;
-            width: 260px;
+            width: 270px;
             left: 0;
             top: 0;
-            overflow-y: auto;
+            z-index: 100;
+            transition: all 0.3s;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.05);
         }
+        .sidebar-brand {
+            padding: 28px 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 20px;
+        }
+        .sidebar-brand h4 { color: #f9a826; font-weight: 700; margin: 0; font-size: 1.6rem; }
+        .sidebar-brand small { color: #a0aec0; font-size: 0.7rem; }
         .sidebar a {
-            color: white;
+            color: #cbd5e0;
             text-decoration: none;
-            padding: 12px 20px;
-            display: block;
-            transition: 0.3s;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: all 0.25s;
+            font-weight: 500;
+            margin: 3px 0;
+            font-size: 0.95rem;
         }
-        .sidebar a:hover {
-            background: #34495e;
-            padding-left: 30px;
-        }
+        .sidebar a i { width: 22px; font-size: 1.1rem; }
+        .sidebar a:hover { background: rgba(249,168,38,0.12); color: #f9a826; padding-left: 30px; }
         .sidebar a.active {
-            background: #3498db;
+            background: linear-gradient(90deg, #f9a826, #f6c90e);
+            color: #1e2a32;
+            font-weight: 600;
+            border-radius: 0 30px 30px 0;
+            box-shadow: 0 4px 10px rgba(249,168,38,0.3);
         }
-        .content {
-            margin-left: 260px;
-            padding: 20px;
+        .main-content {
+            margin-left: 270px;
+            padding: 30px 35px;
+        }
+        .top-bar {
+            background: white;
+            border-radius: 20px;
+            padding: 18px 28px;
+            margin-bottom: 35px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .page-title h2 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0;
+        }
+        .page-title p {
+            color: #64748b;
+            margin: 0;
+            font-size: 0.85rem;
+        }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: #f8fafc;
+            padding: 8px 20px;
+            border-radius: 60px;
+        }
+        .user-info span { font-weight: 500; color: #1e293b; }
+        .user-avatar {
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(135deg, #f9a826, #f6c90e);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #1e2a32;
+            font-weight: bold;
+            font-size: 1.1rem;
         }
         .stat-card {
-            border-radius: 10px;
-            padding: 20px;
+            border-radius: 24px;
+            padding: 20px 25px;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            border: none;
             color: white;
-            margin-bottom: 20px;
-            transition: transform 0.2s;
         }
-        .stat-card:hover { transform: translateY(-5px); }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 12px 20px -10px rgba(0,0,0,0.15); }
+        .stat-card h6 {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.8;
+            margin-bottom: 12px;
+        }
+        .stat-card h3 { font-size: 2rem; font-weight: 800; margin: 0; }
+        .stat-icon { font-size: 2.2rem; opacity: 0.25; }
+        .custom-card {
+            background: white;
+            border-radius: 24px;
+            border: none;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.03);
+            margin-top: 20px;
+            overflow: hidden;
+        }
+        .custom-card .card-header {
+            background: white;
+            border-bottom: 1px solid #edf2f7;
+            padding: 18px 28px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: #1e293b;
+        }
+        .custom-card .card-header i { color: #f9a826; margin-right: 10px; }
+        .table { margin-bottom: 0; }
+        .table thead th {
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.8rem;
+            padding: 14px 20px;
+        }
+        .table tbody td {
+            padding: 14px 20px;
+            vertical-align: middle;
+            color: #334155;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .badge-status {
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        .btn-view {
+            background: #f9a826;
+            border: none;
+            border-radius: 30px;
+            padding: 5px 16px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #1e2a32;
+            transition: 0.2s;
+        }
+        .btn-view:hover {
+            background: #f6c90e;
+            color: #1e2a32;
+            transform: scale(1.02);
+        }
+        .btn-danger-sm {
+            background: #dc3545;
+            border: none;
+            border-radius: 30px;
+            padding: 5px 16px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: white;
+        }
+        .btn-danger-sm:hover {
+            background: #c82333;
+        }
+        .progress { height: 8px; border-radius: 10px; }
+        @media (max-width: 992px) {
+            .sidebar { width: 90px; }
+            .sidebar a span { display: none; }
+            .sidebar-brand h4 { font-size: 1.2rem; }
+            .sidebar-brand small { display: none; }
+            .main-content { margin-left: 90px; padding: 20px; }
+        }
         @media (max-width: 768px) {
-            .sidebar { width: 100%; position: relative; min-height: auto; }
-            .content { margin-left: 0; }
+            .main-content { margin-left: 0; padding: 15px; }
+            .sidebar { transform: translateX(-100%); }
+            .top-bar { flex-direction: column; align-items: stretch; text-align: center; }
         }
     </style>
 </head>
 <body>
+<!-- Sidebar (exactly as dashboard with active class for expenses) -->
 <div class="sidebar">
-    <div class="text-center py-4">
-        <h4 class="text-white">Visakh RMS</h4>
-        <small class="text-white-50">Welcome, <?php echo htmlspecialchars($_SESSION['user_name']); ?></small>
+    <div class="sidebar-brand">
+        <h4><i class="fas fa-utensils"></i> Visakh</h4>
+        <small>Restaurant Manager</small>
     </div>
-    <a href="dashboard.php"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
-    <a href="orders.php"><i class="fas fa-shopping-cart"></i> Orders</a>
+    <a href="dashboard.php"><i class="fas fa-tachometer-alt"></i> <span>Dashboard</span></a>
+    <a href="orders.php"><i class="fas fa-shopping-cart"></i> <span>Orders</span></a>
     <?php if(isAdmin() || hasPermission('can_manage_menu')): ?>
-        <a href="menu.php"><i class="fas fa-utensils"></i> Menu</a>
+        <a href="menu.php"><i class="fas fa-utensils"></i> <span>Menu</span></a>
     <?php endif; ?>
     <?php if(isAdmin()): ?>
-        <a href="staff.php"><i class="fas fa-users"></i> Staff</a>
+        <a href="staff.php"><i class="fas fa-users"></i> <span>Staff</span></a>
     <?php endif; ?>
     <?php if(isAdmin() || hasPermission('can_manage_inventory')): ?>
-        <a href="inventory.php"><i class="fas fa-boxes"></i> Inventory</a>
+        <a href="inventory.php"><i class="fas fa-boxes"></i> <span>Inventory</span></a>
     <?php endif; ?>
     <?php if(isAdmin() || hasPermission('can_manage_expenses')): ?>
-        <a href="expenses.php" class="active"><i class="fas fa-money-bill"></i> Expenses</a>
+        <a href="expenses.php" class="active"><i class="fas fa-money-bill-wave"></i> <span>Expenses</span></a>
     <?php endif; ?>
     <?php if(isAdmin() || hasPermission('can_view_reports')): ?>
-        <a href="reports.php"><i class="fas fa-chart-line"></i> Reports</a>
+        <a href="reports.php"><i class="fas fa-chart-line"></i> <span>Reports</span></a>
     <?php endif; ?>
-    <a href="logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    <a href="logout.php" style="margin-top: 30px;"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
 </div>
 
-<div class="content">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2><i class="fas fa-money-bill"></i> Expense Management</h2>
-        <button class="btn btn-danger" id="addExpenseBtn">
-            <i class="fas fa-plus"></i> Add Expense
-        </button>
+<!-- Main Content -->
+<div class="main-content">
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <div class="page-title">
+            <h2><?php echo $page_title; ?></h2>
+            <p>Welcome back, <?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Staff'); ?> 👋</p>
+        </div>
+        <div class="user-info">
+            <span><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'User'); ?></span>
+            <div class="user-avatar">
+                <?php echo strtoupper(substr($_SESSION['user_name'] ?? 'U', 0, 1)); ?>
+            </div>
+        </div>
     </div>
 
+    <!-- Message Alert -->
     <?php if($message): ?>
         <div class="alert alert-<?php echo $messageType; ?> alert-dismissible fade show" role="alert">
             <?php echo $message; ?>
@@ -142,41 +303,50 @@ $categories = $conn->query("SELECT category, SUM(amount) as total FROM expenses 
         </div>
     <?php endif; ?>
 
-    <div class="row">
+    <!-- Action Button -->
+    <div class="d-flex justify-content-end mb-3">
+        <button class="btn btn-view" id="addExpenseBtn">
+            <i class="fas fa-plus"></i> Add Expense
+        </button>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="row g-4">
         <div class="col-md-6">
-            <div class="stat-card bg-danger">
+            <div class="stat-card" style="background: linear-gradient(135deg, #dc3545, #b02a37);">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6>Total Expenses (All Time)</h6>
                         <h3>Rs. <?php echo number_format((float)$total_expenses, 0); ?></h3>
                     </div>
-                    <i class="fas fa-chart-line fa-3x opacity-50"></i>
+                    <i class="fas fa-chart-line stat-icon"></i>
                 </div>
             </div>
         </div>
         <div class="col-md-6">
-            <div class="stat-card bg-warning text-dark">
+            <div class="stat-card" style="background: linear-gradient(135deg, #f6c23e, #f4b619); color: #1e293b;">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6>This Month</h6>
                         <h3>Rs. <?php echo number_format((float)$monthly_expenses, 0); ?></h3>
                     </div>
-                    <i class="fas fa-calendar-alt fa-3x opacity-50"></i>
+                    <i class="fas fa-calendar-alt stat-icon"></i>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row mt-3">
+    <!-- Main Row: Table + Category Breakdown -->
+    <div class="row mt-4">
         <div class="col-md-8">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0">Expense Records</h5>
+            <div class="custom-card">
+                <div class="card-header">
+                    <i class="fas fa-list"></i> Expense Records
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-dark">
+                        <table class="table table-hover">
+                            <thead>
                                 <tr>
                                     <th>Date</th>
                                     <th>Category</th>
@@ -188,23 +358,23 @@ $categories = $conn->query("SELECT category, SUM(amount) as total FROM expenses 
                             <tbody>
                                 <?php if($expenses->num_rows > 0): ?>
                                     <?php while($exp = $expenses->fetch_assoc()): ?>
-                                    <tr>
-                                        <td><?php echo date('d-m-Y', strtotime($exp['expense_date'])); ?></td>
-                                        <td><span class="badge bg-secondary"><?php echo htmlspecialchars($exp['category']); ?></span></td>
-                                        <td><?php echo htmlspecialchars($exp['description']); ?></td>
-                                        <td>Rs. <?php echo number_format((float)$exp['amount'], 0); ?></td>
-                                        <td>
-                                            <a href="?delete=<?php echo $exp['id']; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete this expense?')">
-                                                <i class="fas fa-trash"></i> Delete
-                                            </a>
-                                        </td>
-                                    </tr>
+                                        <tr>
+                                            <td><?php echo date('d-m-Y', strtotime($exp['expense_date'])); ?></td>
+                                            <td><span class="badge bg-secondary"><?php echo htmlspecialchars($exp['category']); ?></span></td>
+                                            <td><?php echo htmlspecialchars($exp['description']); ?></td>
+                                            <td>Rs. <?php echo number_format((float)$exp['amount'], 0); ?></td>
+                                            <td>
+                                                <a href="?delete=<?php echo $exp['id']; ?>" class="btn btn-danger-sm" onclick="return confirm('Delete this expense?')">
+                                                    <i class="fas fa-trash"></i> Delete
+                                                </a>
+                                            </td>
+                                        </tr>
                                     <?php endwhile; ?>
                                 <?php else: ?>
-                                    <tr><td colspan="5" class="text-center">
-                                        No expenses recorded yet. 
-                                        <a href="#" id="clickableEmptyLink" style="text-decoration: underline; cursor: pointer;">Click here to add an expense</a>
-                                    </td>
+                                    <tr><td colspan="5" class="text-center py-4">
+                                        No expenses recorded yet.
+                                        <a href="#" id="clickableEmptyLink" style="text-decoration: underline; cursor: pointer; color: #f9a826;">Click here to add an expense</a>
+                                    </td></tr>
                                 <?php endif; ?>
                             </tbody>
                         </table>
@@ -213,19 +383,19 @@ $categories = $conn->query("SELECT category, SUM(amount) as total FROM expenses 
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0">Category-wise Breakdown</h5>
+            <div class="custom-card">
+                <div class="card-header">
+                    <i class="fas fa-chart-pie"></i> Category-wise Breakdown
                 </div>
                 <div class="card-body">
                     <?php if($categories->num_rows > 0): ?>
                         <?php while($cat = $categories->fetch_assoc()): ?>
-                            <div class="mb-2">
+                            <div class="mb-3">
                                 <div class="d-flex justify-content-between">
                                     <span><?php echo htmlspecialchars($cat['category']); ?></span>
                                     <span class="fw-bold">Rs. <?php echo number_format((float)$cat['total'], 0); ?></span>
                                 </div>
-                                <div class="progress" style="height: 8px;">
+                                <div class="progress">
                                     <?php $percent = ($total_expenses > 0) ? ($cat['total'] / $total_expenses) * 100 : 0; ?>
                                     <div class="progress-bar bg-danger" style="width: <?php echo $percent; ?>%"></div>
                                 </div>
@@ -240,12 +410,12 @@ $categories = $conn->query("SELECT category, SUM(amount) as total FROM expenses 
     </div>
 </div>
 
-<!-- Add Expense Modal -->
+<!-- Add Expense Modal (exactly same functionality, only added inline to avoid duplication) -->
 <div class="modal fade" id="addExpenseModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST">
-                <div class="modal-header bg-danger text-white">
+                <div class="modal-header" style="background: linear-gradient(135deg, #dc3545, #b02a37); color: white;">
                     <h5 class="modal-title"><i class="fas fa-plus"></i> Add New Expense</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
@@ -274,7 +444,7 @@ $categories = $conn->query("SELECT category, SUM(amount) as total FROM expenses 
                     </div>
                     <div class="mb-3">
                         <label>Amount (PKR)</label>
-                        <input type="number" name="amount" step="0.01" class="form-control" required>
+                        <input type="number" step="0.01" name="amount" class="form-control" required>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -288,12 +458,12 @@ $categories = $conn->query("SELECT category, SUM(amount) as total FROM expenses 
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    // Ensure the modal opens when clicking the main button OR the empty state link
+    // Modal trigger for main button
     document.getElementById('addExpenseBtn').addEventListener('click', function() {
         var myModal = new bootstrap.Modal(document.getElementById('addExpenseModal'));
         myModal.show();
     });
-    
+    // Trigger from empty state link
     var emptyLink = document.getElementById('clickableEmptyLink');
     if (emptyLink) {
         emptyLink.addEventListener('click', function(e) {

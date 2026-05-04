@@ -1,6 +1,8 @@
 <?php
 require_once '../includes/config.php';
 require_once '../includes/auth.php';
+require_once '../includes/functions.php';
+
 if (!isAdmin() && !hasPermission('can_view_reports')) die("Access denied");
 
 // Get date range from query string
@@ -38,156 +40,351 @@ $daily_sales = $conn->query("SELECT DATE(order_date) as day, SUM(total_amount) a
                              WHERE status='Completed' AND DATE(order_date) BETWEEN '$start_date' AND '$end_date'
                              GROUP BY DATE(order_date) 
                              ORDER BY day ASC");
+
+$page_title = "Profit & Loss Analysis";
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Profit & Loss - Visakh</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title><?php echo $page_title; ?> | Visakh Restaurant</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
+        /* === Consistent Dashboard Styles === */
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f5f7fb; overflow-x: hidden; }
         .sidebar {
             min-height: 100vh;
-            background: #2c3e50;
+            background: linear-gradient(180deg, #1a202c 0%, #2d3748 100%);
             position: fixed;
-            width: 260px;
+            width: 270px;
             left: 0;
             top: 0;
-            overflow-y: auto;
+            z-index: 100;
+            transition: all 0.3s;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.05);
         }
-        .sidebar a {
-            color: white;
-            text-decoration: none;
-            padding: 12px 20px;
-            display: block;
-            transition: 0.3s;
-        }
-        .sidebar a:hover { background: #34495e; padding-left: 30px; }
-        .sidebar a.active { background: #3498db; }
-        .content { margin-left: 260px; padding: 20px; }
-        .stat-card {
-            border-radius: 10px;
-            padding: 20px;
-            color: white;
+        .sidebar-brand {
+            padding: 28px 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
             margin-bottom: 20px;
-            transition: transform 0.2s;
         }
-        .stat-card:hover { transform: translateY(-5px); }
+        .sidebar-brand h4 { color: #f9a826; font-weight: 700; margin: 0; font-size: 1.6rem; }
+        .sidebar-brand small { color: #a0aec0; font-size: 0.7rem; }
+        .sidebar a {
+            color: #cbd5e0;
+            text-decoration: none;
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: all 0.25s;
+            font-weight: 500;
+            margin: 3px 0;
+            font-size: 0.95rem;
+        }
+        .sidebar a i { width: 22px; font-size: 1.1rem; }
+        .sidebar a:hover { background: rgba(249,168,38,0.12); color: #f9a826; padding-left: 30px; }
+        .sidebar a.active {
+            background: linear-gradient(90deg, #f9a826, #f6c90e);
+            color: #1e2a32;
+            font-weight: 600;
+            border-radius: 0 30px 30px 0;
+            box-shadow: 0 4px 10px rgba(249,168,38,0.3);
+        }
+        .main-content {
+            margin-left: 270px;
+            padding: 30px 35px;
+        }
+        .top-bar {
+            background: white;
+            border-radius: 20px;
+            padding: 18px 28px;
+            margin-bottom: 35px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .page-title h2 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0;
+        }
+        .page-title p {
+            color: #64748b;
+            margin: 0;
+            font-size: 0.85rem;
+        }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: #f8fafc;
+            padding: 8px 20px;
+            border-radius: 60px;
+        }
+        .user-info span { font-weight: 500; color: #1e293b; }
+        .user-avatar {
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(135deg, #f9a826, #f6c90e);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #1e2a32;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        .stat-card {
+            border-radius: 24px;
+            padding: 20px 25px;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            border: none;
+            color: white;
+        }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 12px 20px -10px rgba(0,0,0,0.15); }
+        .stat-card h6 {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.8;
+            margin-bottom: 12px;
+        }
+        .stat-card h3 { font-size: 2rem; font-weight: 800; margin: 0; }
+        .stat-icon { font-size: 2.2rem; opacity: 0.25; }
+        .custom-card {
+            background: white;
+            border-radius: 24px;
+            border: none;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.03);
+            margin-top: 25px;
+            overflow: hidden;
+        }
+        .custom-card .card-header {
+            background: white;
+            border-bottom: 1px solid #edf2f7;
+            padding: 18px 28px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: #1e293b;
+        }
+        .custom-card .card-header i { color: #f9a826; margin-right: 10px; }
+        .card-body { padding: 20px; }
+        .filter-card {
+            background: white;
+            border-radius: 24px;
+            border: none;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.03);
+            margin-bottom: 25px;
+        }
+        .btn-filter {
+            background: #f9a826;
+            border: none;
+            border-radius: 40px;
+            padding: 8px 20px;
+            font-weight: 600;
+            color: #1e2a32;
+        }
+        .btn-filter:hover { background: #f6c90e; }
+        .btn-reset {
+            background: #e2e8f0;
+            border: none;
+            border-radius: 40px;
+            padding: 8px 20px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .btn-reset:hover { background: #cbd5e0; }
+        .table thead th {
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.8rem;
+            padding: 14px 20px;
+        }
+        .table tbody td {
+            padding: 12px 20px;
+            vertical-align: middle;
+            color: #334155;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .chart-container {
+            background: white;
+            border-radius: 24px;
+            padding: 15px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.03);
+        }
+        @media (max-width: 992px) {
+            .sidebar { width: 90px; }
+            .sidebar a span { display: none; }
+            .sidebar-brand h4 { font-size: 1.2rem; }
+            .sidebar-brand small { display: none; }
+            .main-content { margin-left: 90px; padding: 20px; }
+        }
         @media (max-width: 768px) {
-            .sidebar { width: 100%; position: relative; min-height: auto; }
-            .content { margin-left: 0; }
+            .main-content { margin-left: 0; padding: 15px; }
+            .sidebar { transform: translateX(-100%); }
+            .top-bar { flex-direction: column; align-items: stretch; text-align: center; }
         }
     </style>
 </head>
 <body>
+<!-- Sidebar -->
 <div class="sidebar">
-    <div class="text-center py-4">
-        <h4 class="text-white">Visakh RMS</h4>
-        <small class="text-white-50">Welcome, <?php echo htmlspecialchars($_SESSION['user_name']); ?></small>
+    <div class="sidebar-brand">
+        <h4><i class="fas fa-utensils"></i> Visakh</h4>
+        <small>Restaurant Manager</small>
     </div>
-    <a href="dashboard.php"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
-    <a href="orders.php"><i class="fas fa-shopping-cart"></i> Orders</a>
+    <a href="dashboard.php"><i class="fas fa-tachometer-alt"></i> <span>Dashboard</span></a>
+    <a href="orders.php"><i class="fas fa-shopping-cart"></i> <span>Orders</span></a>
     <?php if(isAdmin() || hasPermission('can_manage_menu')): ?>
-        <a href="menu.php"><i class="fas fa-utensils"></i> Menu</a>
+        <a href="menu.php"><i class="fas fa-utensils"></i> <span>Menu</span></a>
     <?php endif; ?>
     <?php if(isAdmin()): ?>
-        <a href="staff.php"><i class="fas fa-users"></i> Staff</a>
+        <a href="staff.php"><i class="fas fa-users"></i> <span>Staff</span></a>
     <?php endif; ?>
     <?php if(isAdmin() || hasPermission('can_manage_inventory')): ?>
-        <a href="inventory.php"><i class="fas fa-boxes"></i> Inventory</a>
+        <a href="inventory.php"><i class="fas fa-boxes"></i> <span>Inventory</span></a>
     <?php endif; ?>
     <?php if(isAdmin() || hasPermission('can_manage_expenses')): ?>
-        <a href="expenses.php"><i class="fas fa-money-bill"></i> Expenses</a>
+        <a href="expenses.php"><i class="fas fa-money-bill-wave"></i> <span>Expenses</span></a>
     <?php endif; ?>
     <?php if(isAdmin() || hasPermission('can_view_reports')): ?>
-        <a href="reports.php" class="active"><i class="fas fa-chart-line"></i> Reports</a>
+        <a href="reports.php" class="active"><i class="fas fa-chart-line"></i> <span>Reports</span></a>
     <?php endif; ?>
-    <a href="logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    <a href="logout.php" style="margin-top: 30px;"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
 </div>
 
-<div class="content">
-    <h2><i class="fas fa-chart-line"></i> Profit & Loss Analysis</h2>
+<!-- Main Content -->
+<div class="main-content">
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <div class="page-title">
+            <h2><?php echo $page_title; ?></h2>
+            <p>Welcome back, <?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Staff'); ?> 👋</p>
+        </div>
+        <div class="user-info">
+            <span><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'User'); ?></span>
+            <div class="user-avatar">
+                <?php echo strtoupper(substr($_SESSION['user_name'] ?? 'U', 0, 1)); ?>
+            </div>
+        </div>
+    </div>
 
-    <!-- Date Filter Form - No JavaScript Required -->
-    <div class="card shadow-sm mb-4">
+    <!-- Date Filter Card -->
+    <div class="filter-card">
         <div class="card-body">
             <form method="GET" action="reports.php" class="row g-3 align-items-end">
                 <div class="col-md-4">
                     <label class="form-label">Start Date</label>
-                    <input type="date" name="start_date" value="<?php echo $start_date; ?>" class="form-control">
+                    <input type="date" name="start_date" value="<?php echo htmlspecialchars($start_date); ?>" class="form-control">
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">End Date</label>
-                    <input type="date" name="end_date" value="<?php echo $end_date; ?>" class="form-control">
+                    <input type="date" name="end_date" value="<?php echo htmlspecialchars($end_date); ?>" class="form-control">
                 </div>
                 <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100">Filter</button>
+                    <button type="submit" class="btn btn-filter w-100">Filter</button>
                 </div>
                 <div class="col-md-2">
-                    <a href="reports.php" class="btn btn-secondary w-100">Reset</a>
+                    <a href="reports.php" class="btn btn-reset w-100">Reset</a>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Stats Cards -->
-    <div class="row mb-4">
+    <div class="row g-4">
         <div class="col-md-4">
-            <div class="stat-card bg-success">
+            <div class="stat-card" style="background: linear-gradient(135deg, #1cc88a, #13855c);">
                 <div class="d-flex justify-content-between align-items-center">
-                    <div><h6>Total Income</h6><h3>Rs. <?php echo number_format((float)$total_income, 0); ?></h3></div>
-                    <i class="fas fa-rupee-sign fa-3x opacity-50"></i>
+                    <div>
+                        <h6>Total Income</h6>
+                        <h3>Rs. <?php echo number_format((float)$total_income, 0); ?></h3>
+                    </div>
+                    <i class="fas fa-rupee-sign stat-icon"></i>
                 </div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="stat-card bg-danger">
+            <div class="stat-card" style="background: linear-gradient(135deg, #e74a3b, #c0392b);">
                 <div class="d-flex justify-content-between align-items-center">
-                    <div><h6>Total Expenses</h6><h3>Rs. <?php echo number_format((float)$total_expenses, 0); ?></h3></div>
-                    <i class="fas fa-chart-line fa-3x opacity-50"></i>
+                    <div>
+                        <h6>Total Expenses</h6>
+                        <h3>Rs. <?php echo number_format((float)$total_expenses, 0); ?></h3>
+                    </div>
+                    <i class="fas fa-chart-line stat-icon"></i>
                 </div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="stat-card bg-primary">
+            <div class="stat-card" style="background: linear-gradient(135deg, #4e73df, #224abe);">
                 <div class="d-flex justify-content-between align-items-center">
-                    <div><h6>Net Profit</h6><h3>Rs. <?php echo number_format((float)$profit, 0); ?></h3></div>
-                    <i class="fas fa-chart-bar fa-3x opacity-50"></i>
+                    <div>
+                        <h6>Net Profit</h6>
+                        <h3>Rs. <?php echo number_format((float)$profit, 0); ?></h3>
+                    </div>
+                    <i class="fas fa-chart-bar stat-icon"></i>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row">
+    <!-- Charts Row -->
+    <div class="row g-4 mt-2">
         <div class="col-md-6">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white"><h5>Order Status Summary</h5></div>
-                <div class="card-body"><canvas id="orderChart" height="250"></canvas></div>
+            <div class="chart-container">
+                <h5 class="mb-3"><i class="fas fa-chart-pie"></i> Order Status Summary</h5>
+                <canvas id="orderChart" height="250"></canvas>
             </div>
         </div>
         <div class="col-md-6">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white"><h5>Daily Sales Trend</h5></div>
-                <div class="card-body"><canvas id="dailySalesChart" height="250"></canvas></div>
+            <div class="chart-container">
+                <h5 class="mb-3"><i class="fas fa-chart-line"></i> Daily Sales Trend</h5>
+                <canvas id="dailySalesChart" height="250"></canvas>
             </div>
         </div>
     </div>
 
-    <div class="card shadow-sm mt-4">
-        <div class="card-header bg-white"><h5>Top Selling Items</h5></div>
-        <div class="card-body">
+    <!-- Top Items Table -->
+    <div class="custom-card mt-4">
+        <div class="card-header">
+            <i class="fas fa-trophy"></i> Top Selling Items
+        </div>
+        <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover">
-                    <thead class="table-dark"><tr><th>Item Name</th><th>Quantity Sold</th><th>Revenue (PKR)</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Item Name</th>
+                            <th>Quantity Sold</th>
+                            <th>Revenue (PKR)</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <?php if($top_items->num_rows > 0): while($item = $top_items->fetch_assoc()): ?>
-                        <tr><td><?php echo htmlspecialchars($item['name']); ?></td><td><?php echo (int)$item['total_qty']; ?> units</td><td>Rs. <?php echo number_format((float)$item['revenue'], 0); ?></td></tr>
-                        <?php endwhile; else: ?>
-                        <tr><td colspan="3" class="text-center">No completed orders in this period.</td></tr>
+                        <?php if($top_items->num_rows > 0): ?>
+                            <?php while($item = $top_items->fetch_assoc()): ?>
+                            <tr>
+                                <td><strong><?php echo htmlspecialchars($item['name']); ?></strong></td>
+                                <td><?php echo (int)$item['total_qty']; ?> units</td>
+                                <td>Rs. <?php echo number_format((float)$item['revenue'], 0); ?></td>
+                            </tr>
+                            <?php endwhile; ?>
+                        <?php else: ?>
+                            <tr><td colspan="3" class="text-center py-4">No completed orders in this period.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
@@ -198,23 +395,59 @@ $daily_sales = $conn->query("SELECT DATE(order_date) as day, SUM(total_amount) a
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    // Order status pie chart
+    // Order Status Pie Chart
     const ctx = document.getElementById('orderChart').getContext('2d');
-    const statusLabels = []; const statusCounts = [];
-    <?php while($row = $order_stats->fetch_assoc()): ?>
-        statusLabels.push('<?php echo $row['status']; ?>');
-        statusCounts.push(<?php echo $row['count']; ?>);
+    const statusLabels = [];
+    const statusCounts = [];
+    <?php 
+    $order_stats->data_seek(0);
+    while($row = $order_stats->fetch_assoc()): 
+    ?>
+        statusLabels.push('<?php echo addslashes($row['status']); ?>');
+        statusCounts.push(<?php echo (int)$row['count']; ?>);
     <?php endwhile; ?>
-    new Chart(ctx, { type: 'pie', data: { labels: statusLabels, datasets: [{ data: statusCounts, backgroundColor: ['#ffc107','#17a2b8','#007bff','#28a745','#dc3545'] }] }, options: { responsive: true } });
+    new Chart(ctx, { 
+        type: 'pie', 
+        data: { 
+            labels: statusLabels, 
+            datasets: [{ 
+                data: statusCounts, 
+                backgroundColor: ['#f9a826','#17a2b8','#007bff','#28a745','#dc3545'] 
+            }] 
+        }, 
+        options: { responsive: true, maintainAspectRatio: true } 
+    });
 
-    // Daily sales line chart
+    // Daily Sales Line Chart
     const dailyCtx = document.getElementById('dailySalesChart').getContext('2d');
-    const dailyLabels = []; const dailyTotals = [];
-    <?php while($row = $daily_sales->fetch_assoc()): ?>
+    const dailyLabels = [];
+    const dailyTotals = [];
+    <?php 
+    $daily_sales->data_seek(0);
+    while($row = $daily_sales->fetch_assoc()): 
+    ?>
         dailyLabels.push('<?php echo date('d M', strtotime($row['day'])); ?>');
         dailyTotals.push(<?php echo (float)$row['daily_total']; ?>);
     <?php endwhile; ?>
-    new Chart(dailyCtx, { type: 'line', data: { labels: dailyLabels, datasets: [{ label: 'Daily Revenue (PKR)', data: dailyTotals, borderColor: '#28a745', backgroundColor: 'rgba(40,167,69,0.1)', fill: true, tension: 0.3 }] }, options: { responsive: true, scales: { y: { beginAtZero: true } } } });
+    new Chart(dailyCtx, { 
+        type: 'line', 
+        data: { 
+            labels: dailyLabels, 
+            datasets: [{ 
+                label: 'Daily Revenue (PKR)', 
+                data: dailyTotals, 
+                borderColor: '#f9a826', 
+                backgroundColor: 'rgba(249,168,38,0.1)', 
+                fill: true, 
+                tension: 0.3 
+            }] 
+        }, 
+        options: { 
+            responsive: true, 
+            maintainAspectRatio: true,
+            scales: { y: { beginAtZero: true } } 
+        } 
+    });
 </script>
 </body>
 </html>
