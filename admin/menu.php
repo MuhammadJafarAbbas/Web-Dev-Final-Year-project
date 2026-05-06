@@ -89,9 +89,10 @@ $page_title = "Menu Management";
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
     <style>
-        /* === Consistent Dashboard Styles === */
+        /* === Responsive Dashboard Styles (same as dashboard.php) === */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Inter', sans-serif; background: #f5f7fb; overflow-x: hidden; }
+        
         .sidebar {
             min-height: 100vh;
             background: linear-gradient(180deg, #1a202c 0%, #2d3748 100%);
@@ -99,9 +100,45 @@ $page_title = "Menu Management";
             width: 270px;
             left: 0;
             top: 0;
-            z-index: 100;
-            transition: all 0.3s;
+            z-index: 1000;
+            transition: transform 0.3s ease;
             box-shadow: 2px 0 10px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(0);
+        }
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.show { transform: translateX(0); }
+            .main-content { margin-left: 0 !important; padding: 15px !important; }
+            .top-bar { flex-direction: column; align-items: stretch; text-align: center; }
+            .user-info { justify-content: center; }
+            .d-flex.justify-content-end.mb-3 { justify-content: center !important; }
+        }
+        @media (min-width: 769px) and (max-width: 991px) {
+            .sidebar { width: 240px; }
+            .main-content { margin-left: 240px; padding: 20px; }
+            .sidebar a span { display: inline-block; }
+            .sidebar-brand h4 { font-size: 1.4rem; }
+        }
+        .main-content {
+            margin-left: 270px;
+            padding: 30px 35px;
+            transition: margin-left 0.3s;
+        }
+        .menu-toggle {
+            display: none;
+            background: #f9a826;
+            border: none;
+            font-size: 1.4rem;
+            padding: 8px 14px;
+            border-radius: 12px;
+            color: #1e2a32;
+            margin-right: 15px;
+        }
+        @media (max-width: 768px) {
+            .menu-toggle { display: inline-block; }
+            .page-title h2 { font-size: 1.4rem; }
         }
         .sidebar-brand {
             padding: 28px 20px;
@@ -132,9 +169,11 @@ $page_title = "Menu Management";
             border-radius: 0 30px 30px 0;
             box-shadow: 0 4px 10px rgba(249,168,38,0.3);
         }
-        .main-content {
-            margin-left: 270px;
-            padding: 30px 35px;
+        .sidebar .logout-link {
+            margin-top: auto;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 20px;
+            padding-top: 10px;
         }
         .top-bar {
             background: white;
@@ -220,9 +259,7 @@ $page_title = "Menu Management";
             font-weight: 600;
             color: #1e2a32;
         }
-        .btn-primary-custom:hover {
-            background: #f6c90e;
-        }
+        .btn-primary-custom:hover { background: #f6c90e; }
         .btn-warning-custom {
             background: #f9a826;
             border: none;
@@ -258,6 +295,12 @@ $page_title = "Menu Management";
             font-size: 0.7rem;
             font-weight: 500;
         }
+        @media (max-width: 576px) {
+            .table thead th, .table tbody td { padding: 10px 12px; font-size: 0.75rem; }
+            .btn-warning-custom, .btn-danger-custom { padding: 4px 10px; font-size: 0.65rem; margin-bottom: 5px; display: inline-block; }
+            .menu-img { width: 45px; height: 45px; }
+            .btn-primary-custom { padding: 6px 16px; font-size: 0.9rem; }
+        }
         @media (max-width: 992px) {
             .sidebar { width: 90px; }
             .sidebar a span { display: none; }
@@ -274,38 +317,47 @@ $page_title = "Menu Management";
 </head>
 <body>
 <!-- Sidebar -->
-<div class="sidebar">
+<div class="sidebar" id="sidebar">
     <div class="sidebar-brand">
         <h4><i class="fas fa-utensils"></i> Visakh</h4>
         <small>Restaurant Manager</small>
     </div>
-    <a href="dashboard.php"><i class="fas fa-tachometer-alt"></i> <span>Dashboard</span></a>
-    <a href="orders.php"><i class="fas fa-shopping-cart"></i> <span>Orders</span></a>
-    <?php if(isAdmin() || hasPermission('can_manage_menu')): ?>
-        <a href="menu.php" class="active"><i class="fas fa-utensils"></i> <span>Menu</span></a>
-    <?php endif; ?>
-    <?php if(isAdmin()): ?>
-        <a href="staff.php"><i class="fas fa-users"></i> <span>Staff</span></a>
-    <?php endif; ?>
-    <?php if(isAdmin() || hasPermission('can_manage_inventory')): ?>
-        <a href="inventory.php"><i class="fas fa-boxes"></i> <span>Inventory</span></a>
-    <?php endif; ?>
-    <?php if(isAdmin() || hasPermission('can_manage_expenses')): ?>
-        <a href="expenses.php"><i class="fas fa-money-bill-wave"></i> <span>Expenses</span></a>
-    <?php endif; ?>
-    <?php if(isAdmin() || hasPermission('can_view_reports')): ?>
-        <a href="reports.php"><i class="fas fa-chart-line"></i> <span>Reports</span></a>
-    <?php endif; ?>
-    <a href="logout.php" style="margin-top: 30px;"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
+    <div class="sidebar-nav">
+        <a href="dashboard.php"><i class="fas fa-tachometer-alt"></i> <span>Dashboard</span></a>
+        <a href="orders.php"><i class="fas fa-shopping-cart"></i> <span>Orders</span></a>
+        <?php if(isAdmin() || hasPermission('can_manage_menu')): ?>
+            <a href="menu.php" class="active"><i class="fas fa-utensils"></i> <span>Menu</span></a>
+        <?php endif; ?>
+        <?php if(isAdmin()): ?>
+            <a href="staff.php"><i class="fas fa-users"></i> <span>Staff</span></a>
+        <?php endif; ?>
+        <?php if(isAdmin() || hasPermission('can_manage_inventory')): ?>
+            <a href="inventory.php"><i class="fas fa-boxes"></i> <span>Inventory</span></a>
+        <?php endif; ?>
+        <?php if(isAdmin() || hasPermission('can_manage_expenses')): ?>
+            <a href="expenses.php"><i class="fas fa-money-bill-wave"></i> <span>Expenses</span></a>
+        <?php endif; ?>
+        <?php if(isAdmin() || hasPermission('can_view_reports')): ?>
+            <a href="reports.php"><i class="fas fa-chart-line"></i> <span>Reports</span></a>
+        <?php endif; ?>
+    </div>
+    <div class="logout-link">
+        <a href="logout.php"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
+    </div>
 </div>
 
 <!-- Main Content -->
-<div class="main-content">
+<div class="main-content" id="mainContent">
     <!-- Top Bar -->
     <div class="top-bar">
-        <div class="page-title">
-            <h2><?php echo $page_title; ?></h2>
-            <p>Welcome back, <?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Staff'); ?> 👋</p>
+        <div style="display: flex; align-items: center;">
+            <button class="menu-toggle" id="menuToggle">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div class="page-title">
+                <h2><?php echo $page_title; ?></h2>
+                <p>Welcome back, <?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Staff'); ?> 👋</p>
+            </div>
         </div>
         <div class="user-info">
             <span><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'User'); ?></span>
@@ -374,7 +426,7 @@ $page_title = "Menu Management";
                             </tr>
                             <?php endwhile; ?>
                         <?php else: ?>
-                            <tr><td colspan="7" class="text-center py-4">No menu items found. Click "Add New Item" to create.</td><?php echo '<?'; ?>?>< ?php } ?>
+                            <tr><td colspan="7" class="text-center py-4">No menu items found. Click "Add New Item" to create.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
@@ -503,6 +555,29 @@ function editItem(item) {
     document.getElementById('edit_price').value = item.price;
     document.getElementById('edit_stock').value = item.stock_quantity;
     document.getElementById('edit_low_stock').value = item.low_stock_alert;
+}
+
+// Toggle sidebar on mobile
+const menuToggle = document.getElementById('menuToggle');
+const sidebar = document.getElementById('sidebar');
+if (menuToggle && sidebar) {
+    menuToggle.addEventListener('click', function(e) {
+        e.stopPropagation();
+        sidebar.classList.toggle('show');
+    });
+    document.addEventListener('click', function(event) {
+        if (window.innerWidth <= 768 && !sidebar.contains(event.target) && !menuToggle.contains(event.target) && sidebar.classList.contains('show')) {
+            sidebar.classList.remove('show');
+        }
+    });
+    const sidebarLinks = sidebar.querySelectorAll('a');
+    sidebarLinks.forEach(link => {
+        link.addEventListener('click', () => {
+            if (window.innerWidth <= 768) {
+                sidebar.classList.remove('show');
+            }
+        });
+    });
 }
 </script>
 </body>

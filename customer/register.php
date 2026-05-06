@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>Join Visakh – Register</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -101,7 +101,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .register-card:hover {
             transform: scale(1.01);
         }
-        /* Top banner (matching login page) */
         .hero-banner {
             background: linear-gradient(105deg, #f9a826 0%, #f6c90e 100%);
             padding: 35px 20px 30px;
@@ -153,7 +152,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             box-shadow: 0 0 0 3px rgba(249,168,38,0.2);
             outline: none;
         }
-        /* Password toggle group */
         .input-group {
             border-radius: 24px;
             width: 100%;
@@ -224,9 +222,33 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             border-radius: 28px;
             margin-bottom: 24px;
         }
+        /* Responsive adjustments */
+        @media (max-width: 576px) {
+            .card-body {
+                padding: 30px 20px 36px;
+            }
+            .hero-banner {
+                padding: 25px 15px;
+            }
+            .hero-banner h2 {
+                font-size: 1.8rem;
+            }
+            .hero-banner i {
+                font-size: 40px;
+                padding: 14px;
+            }
+            .form-control, .input-group-text {
+                padding: 12px 16px;
+            }
+            .btn-register {
+                padding: 12px 0;
+                font-size: 0.9rem;
+            }
+        }
         @media (max-width: 480px) {
-            .card-body { padding: 30px 20px 36px; }
-            .hero-banner { padding: 25px 15px; }
+            .card-body {
+                padding: 25px 16px 30px;
+            }
         }
     </style>
 </head>

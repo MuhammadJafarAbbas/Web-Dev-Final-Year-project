@@ -43,11 +43,74 @@ $recentOrders = $conn->query("SELECT o.*, u.full_name FROM orders o JOIN users u
             width: 270px;
             left: 0;
             top: 0;
-            z-index: 100;
-            transition: all 0.3s;
+            z-index: 1000;
+            transition: transform 0.3s ease;
             box-shadow: 2px 0 10px rgba(0,0,0,0.05);
             display: flex;
             flex-direction: column;
+            transform: translateX(0);
+        }
+        /* Mobile sidebar closed state */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            .sidebar.show {
+                transform: translateX(0);
+            }
+            .main-content {
+                margin-left: 0 !important;
+                padding: 15px !important;
+            }
+            .top-bar {
+                flex-direction: column;
+                align-items: stretch;
+                text-align: center;
+            }
+            .user-info {
+                justify-content: center;
+            }
+        }
+        /* Tablet adjustments */
+        @media (min-width: 769px) and (max-width: 991px) {
+            .sidebar {
+                width: 240px;
+            }
+            .main-content {
+                margin-left: 240px;
+                padding: 20px;
+            }
+            .sidebar a span {
+                display: inline-block;
+            }
+            .sidebar-brand h4 {
+                font-size: 1.4rem;
+            }
+        }
+        /* Desktop default */
+        .main-content {
+            margin-left: 270px;
+            padding: 30px 35px;
+            transition: margin-left 0.3s;
+        }
+        /* Hamburger button */
+        .menu-toggle {
+            display: none;
+            background: #f9a826;
+            border: none;
+            font-size: 1.4rem;
+            padding: 8px 14px;
+            border-radius: 12px;
+            color: #1e2a32;
+            margin-right: 15px;
+        }
+        @media (max-width: 768px) {
+            .menu-toggle {
+                display: inline-block;
+            }
+            .page-title h2 {
+                font-size: 1.4rem;
+            }
         }
         .sidebar-brand {
             padding: 28px 20px;
@@ -101,11 +164,6 @@ $recentOrders = $conn->query("SELECT o.*, u.full_name FROM orders o JOIN users u
             border-top: 1px solid rgba(255,255,255,0.08);
             margin-bottom: 20px;
             padding-top: 10px;
-        }
-        /* Main content */
-        .main-content {
-            margin-left: 270px;
-            padding: 30px 35px;
         }
         /* Top bar */
         .top-bar {
@@ -249,23 +307,35 @@ $recentOrders = $conn->query("SELECT o.*, u.full_name FROM orders o JOIN users u
             color: #856404;
             padding: 15px 20px;
         }
-        @media (max-width: 992px) {
-            .sidebar { width: 90px; }
-            .sidebar a span { display: none; }
-            .sidebar-brand h4 { font-size: 1.2rem; }
-            .sidebar-brand small { display: none; }
-            .main-content { margin-left: 90px; padding: 20px; }
-        }
-        @media (max-width: 768px) {
-            .main-content { margin-left: 0; padding: 15px; }
-            .sidebar { transform: translateX(-100%); }
-            .top-bar { flex-direction: column; align-items: stretch; text-align: center; }
+        /* Small screens extra */
+        @media (max-width: 576px) {
+            .stat-card h3 {
+                font-size: 1.5rem;
+            }
+            .stat-card {
+                padding: 15px;
+            }
+            .custom-card .card-header {
+                font-size: 1rem;
+                padding: 14px 18px;
+            }
+            .table thead th, .table tbody td {
+                padding: 10px 12px;
+                font-size: 0.75rem;
+            }
+            .btn-view {
+                padding: 4px 12px;
+                font-size: 0.65rem;
+            }
+            .user-info span {
+                font-size: 0.85rem;
+            }
         }
     </style>
 </head>
 <body>
     <!-- Sidebar -->
-    <div class="sidebar">
+    <div class="sidebar" id="sidebar">
         <div class="sidebar-brand">
             <h4><i class="fas fa-utensils"></i> Visakh</h4>
             <small>Restaurant Manager</small>
@@ -311,12 +381,17 @@ $recentOrders = $conn->query("SELECT o.*, u.full_name FROM orders o JOIN users u
     </div>
 
     <!-- Main Content -->
-    <div class="main-content">
+    <div class="main-content" id="mainContent">
         <!-- Top Bar -->
         <div class="top-bar">
-            <div class="page-title">
-                <h2>Dashboard</h2>
-                <p>Welcome back, <?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Staff'); ?> 👋</p>
+            <div style="display: flex; align-items: center;">
+                <button class="menu-toggle" id="menuToggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="page-title">
+                    <h2>Dashboard</h2>
+                    <p>Welcome back, <?php echo htmlspecialchars($_SESSION['user_name'] ?? 'Staff'); ?> 👋</p>
+                </div>
             </div>
             <div class="user-info">
                 <span><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'User'); ?></span>
@@ -459,5 +534,33 @@ $recentOrders = $conn->query("SELECT o.*, u.full_name FROM orders o JOIN users u
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Toggle sidebar on mobile
+        const menuToggle = document.getElementById('menuToggle');
+        const sidebar = document.getElementById('sidebar');
+        if (menuToggle && sidebar) {
+            menuToggle.addEventListener('click', function(e) {
+                e.stopPropagation();
+                sidebar.classList.toggle('show');
+            });
+            // Close sidebar when clicking outside on mobile
+            document.addEventListener('click', function(event) {
+                const isClickInsideSidebar = sidebar.contains(event.target);
+                const isClickOnToggle = menuToggle.contains(event.target);
+                if (window.innerWidth <= 768 && !isClickInsideSidebar && !isClickOnToggle && sidebar.classList.contains('show')) {
+                    sidebar.classList.remove('show');
+                }
+            });
+            // Also close sidebar when a link is clicked (optional)
+            const sidebarLinks = sidebar.querySelectorAll('a');
+            sidebarLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    if (window.innerWidth <= 768) {
+                        sidebar.classList.remove('show');
+                    }
+                });
+            });
+        }
+    </script>
 </body>
 </html>
